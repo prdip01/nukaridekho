@@ -16,7 +16,7 @@ export default function App() {
   const [jobs, setJobs] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  // yeh localStorage se data nikalega (v2 version)
+  // yeh localStorage se data nikalega (v2 stable)
   const [savedJobs, setSavedJobs] = useState(() => {
     const local = localStorage.getItem('naukri_saved_jobs_v2');
     return local ? JSON.parse(local) : [];
