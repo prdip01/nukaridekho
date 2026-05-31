@@ -1,6 +1,6 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 
-// decode standard HTML characters returned from Hacker News
+// Decodes common HTML character entities returned from the Hacker News API
 const decodeHTML = (html) => {
   if (!html) return '';
   return html
@@ -16,35 +16,38 @@ export default function App() {
   const [jobs, setJobs] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  // yeh localStorage se data nikalega (v2 stable)
+  // Retrieve saved job lists from localStorage
   const [savedJobs, setSavedJobs] = useState(() => {
-    const local = localStorage.getItem('naukri_saved_jobs_v2');
+    const local = localStorage.getItem('naukri_saved_jobs_v3');
     return local ? JSON.parse(local) : [];
   });
 
+  // Retrieve job application statuses from localStorage
   const [appliedJobs, setAppliedJobs] = useState(() => {
     const local = localStorage.getItem('naukri_applied_jobs');
     return local ? JSON.parse(local) : [];
   });
 
+  // Retrieve personalized notes from localStorage
   const [notes, setNotes] = useState(() => {
     const local = localStorage.getItem('naukri_job_notes');
     return local ? JSON.parse(local) : {};
   });
 
+  // Retrieve selected visual appearance theme from localStorage
   const [darkMode, setDarkMode] = useState(() => {
     const local = localStorage.getItem('naukri_dark_mode');
     return local === 'true';
   });
 
-  // State hooks for controls and searches
+  // State hooks for visual search, sorting, and tag filters
   const [searchQuery, setSearchQuery] = useState('');
-  const [currentFilter, setCurrentFilter] = useState('Sab Kuch');
-  const [subFilters, setSubFilters] = useState([]); // multi-select sub-filters: "Fresher", "Intern", "Senior"
-  const [sortBy, setSortBy] = useState('Naya Pehle');
-  const [activeTab, setActiveTab] = useState('Sare Jobs'); // "Sare Jobs" or "Rakhe Hue"
+  const [currentFilter, setCurrentFilter] = useState('All');
+  const [subFilters, setSubFilters] = useState([]); // multi-select sub-filters: "Entry Level", "Intern", "Senior"
+  const [sortBy, setSortBy] = useState('Newest First');
+  const [activeTab, setActiveTab] = useState('All Jobs'); // "All Jobs" or "Saved"
 
-  // 1. Fetch latest "Who is hiring" story comments
+  // Fetch standard monthly Who is Hiring comment postings
   useEffect(() => {
     setLoading(true);
     fetch('https://hn.algolia.com/api/v1/search?tags=story,author_whoishiring&query=Who+is+hiring&hitsPerPage=1')
@@ -67,7 +70,7 @@ export default function App() {
           .map((hit, index) => {
             const rawHtml = hit.comment_text;
             
-            // grab company | role | location from first paragraph
+            // Extract the first paragraph containing the header information
             const firstParagraph = rawHtml.split(/<p>/i)[0] || '';
             const headerText = decodeHTML(firstParagraph.replace(/<[^>]*>/g, '')).trim();
             
@@ -97,18 +100,18 @@ export default function App() {
               ? plainTextDesc.substring(0, 137) + '...' 
               : plainTextDesc;
 
-            // Generate some tags based on the parsed role text
+            // Generate search tags matching role and location headers
             const tags = [];
             const lowercaseRole = role.toLowerCase();
             const lowercaseLoc = location.toLowerCase();
 
-            if (/remote|ghar/i.test(lowercaseLoc) || /remote/i.test(lowercaseRole)) tags.push('Remote');
+            if (/remote/i.test(lowercaseLoc) || /remote/i.test(lowercaseRole)) tags.push('Remote');
             if (/frontend|react|web|ui/i.test(lowercaseRole)) tags.push('Frontend');
             if (/backend|node|python|go/i.test(lowercaseRole)) tags.push('Backend');
             if (/fullstack|full-stack/i.test(lowercaseRole)) tags.push('Fullstack');
             if (/intern|internship/i.test(lowercaseRole)) tags.push('Intern');
             if (/senior|lead|staff|principal/i.test(lowercaseRole)) tags.push('Senior');
-            if (/junior|fresher|entry|associate|graduate/i.test(lowercaseRole)) tags.push('Fresher');
+            if (/junior|fresher|entry|associate|graduate/i.test(lowercaseRole)) tags.push('Entry Level');
 
             return {
               id: hit.objectID || String(Math.random()),
@@ -143,7 +146,7 @@ export default function App() {
       });
   }, []);
 
-  // 2. Set up dark mode variables toggling on body
+  // Update classes on the document body when theme switches
   useEffect(() => {
     if (darkMode) {
       document.body.classList.add('dark');
@@ -153,7 +156,7 @@ export default function App() {
     localStorage.setItem('naukri_dark_mode', String(darkMode));
   }, [darkMode]);
 
-  // 3. Save bookmark handlers
+  // Toggle bookmark lists and save to localStorage
   const toggleSaveJob = (job) => {
     let updated;
     if (savedJobs.some((j) => j.id === job.id)) {
@@ -162,10 +165,10 @@ export default function App() {
       updated = [...savedJobs, job];
     }
     setSavedJobs(updated);
-    localStorage.setItem('naukri_saved_jobs_v2', JSON.stringify(updated));
+    localStorage.setItem('naukri_saved_jobs_v3', JSON.stringify(updated));
   };
 
-  // 4. Handle Applied jobs logic
+  // Toggle applied checkboxes and save to localStorage
   const toggleApplied = (jobId) => {
     let updated;
     if (appliedJobs.includes(jobId)) {
@@ -177,14 +180,14 @@ export default function App() {
     localStorage.setItem('naukri_applied_jobs', JSON.stringify(updated));
   };
 
-  // 5. Update local note comments instantly
+  // Capture user notes on textareas and save instantly
   const handleNoteChange = (jobId, noteText) => {
     const updatedNotes = { ...notes, [jobId]: noteText };
     setNotes(updatedNotes);
     localStorage.setItem('naukri_job_notes', JSON.stringify(updatedNotes));
   };
 
-  // 6. Copy link handler
+  // Helper method copying the YC link to standard clipboard
   const copyLinkToClipboard = (url) => {
     navigator.clipboard.writeText(url)
       .then(() => {
@@ -195,10 +198,10 @@ export default function App() {
       });
   };
 
-  // 7. Export saved items as standard .txt file
+  // Exports bookmarked items as a downloadable .txt file
   const downloadNotesAsTxt = () => {
     if (savedJobs.length === 0) {
-      alert('Exporter ke liye pehle saved jobs hona zaroori hai.');
+      alert('You need saved jobs first to use export features.');
       return;
     }
 
@@ -224,7 +227,7 @@ export default function App() {
     document.body.removeChild(element);
   };
 
-  // 8. Toggling multi-select sub-filters (Fresher, Intern, Senior)
+  // Toggle multi-select tags inside sub-filters
   const toggleSubFilter = (pillName) => {
     if (subFilters.includes(pillName)) {
       setSubFilters(subFilters.filter((f) => f !== pillName));
@@ -233,11 +236,11 @@ export default function App() {
     }
   };
 
-  // 9. Apply search, sorting, filter arrays
+  // Perform filtering, text querying, and sorting of jobs
   const getFilteredAndSortedJobs = () => {
-    const baseList = activeTab === 'Sare Jobs' ? jobs : savedJobs;
+    const baseList = activeTab === 'All Jobs' ? jobs : savedJobs;
 
-    // Search query match
+    // Filter by text search query
     let filtered = baseList.filter((job) => {
       const q = searchQuery.toLowerCase();
       return (
@@ -248,24 +251,23 @@ export default function App() {
       );
     });
 
-    // Primary filter match
+    // Filter by single-select primary filter
     filtered = filtered.filter((job) => {
-      if (currentFilter === 'Sab Kuch') return true;
-      if (currentFilter === 'Ghar Se') return job.tags.includes('Remote');
+      if (currentFilter === 'All') return true;
       return job.tags.includes(currentFilter);
     });
 
-    // Multi-select sub-filters match
+    // Filter by multi-select sub-filters
     if (subFilters.length > 0) {
       filtered = filtered.filter((job) => {
         return subFilters.every((sf) => job.tags.includes(sf));
       });
     }
 
-    // Sort options
+    // Sort order mapping
     filtered.sort((a, b) => {
-      if (sortBy === 'Naya Pehle') {
-        return a.index - b.index; // index preserved in original API parse
+      if (sortBy === 'Newest First') {
+        return a.index - b.index;
       } else {
         return b.index - a.index;
       }
@@ -286,20 +288,20 @@ export default function App() {
               className="mode-toggle"
               onClick={() => setDarkMode(!darkMode)}
             >
-              {darkMode ? '☀️ Din' : '🌙 Raat'}
+              {darkMode ? '☀️ Light' : '🌙 Dark'}
             </button>
             <div className="nav-tabs">
               <button 
-                className={`tab-btn ${activeTab === 'Sare Jobs' ? 'active' : ''}`}
-                onClick={() => setActiveTab('Sare Jobs')}
+                className={`tab-btn ${activeTab === 'All Jobs' ? 'active' : ''}`}
+                onClick={() => setActiveTab('All Jobs')}
               >
-                Sare Jobs
+                All Jobs
               </button>
               <button 
-                className={`tab-btn ${activeTab === 'Rakhe Hue' ? 'active' : ''}`}
-                onClick={() => setActiveTab('Rakhe Hue')}
+                className={`tab-btn ${activeTab === 'Saved' ? 'active' : ''}`}
+                onClick={() => setActiveTab('Saved')}
               >
-                Rakhe Hue
+                Saved
               </button>
             </div>
           </div>
@@ -307,22 +309,22 @@ export default function App() {
       </header>
 
       <div className="container">
-        {/* Real-time search bar */}
+        {/* Visual search input box */}
         <div className="search-container">
           <input
             type="text"
             className="search-input"
-            placeholder="Kaam dhundo..."
+            placeholder="Search jobs..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
           />
         </div>
 
-        {/* Filters and sorting panel */}
+        {/* Filter and control layout panels */}
         <div className="controls-panel">
           <div className="filters-row">
             <div className="pills-group">
-              {['Ghar Se', 'Frontend', 'Backend', 'Fullstack', 'Sab Kuch'].map((pill) => (
+              {['Remote', 'Frontend', 'Backend', 'Fullstack', 'All'].map((pill) => (
                 <button
                   key={pill}
                   className={`filter-pill ${currentFilter === pill ? 'active' : ''}`}
@@ -333,24 +335,24 @@ export default function App() {
               ))}
             </div>
 
-            {/* Sort Dropdown */}
+            {/* Sort selectors */}
             <div>
               <select 
                 className="sort-select"
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value)}
               >
-                <option value="Naya Pehle">Naya Pehle</option>
-                <option value="Purana Pehle">Purana Pehle</option>
+                <option value="Newest First">Newest First</option>
+                <option value="Oldest First">Oldest First</option>
               </select>
             </div>
           </div>
 
-          {/* Sub-filters section (multi-select) */}
+          {/* Sub-filters segment */}
           <div className="filters-row" style={{ marginTop: '4px' }}>
             <div className="pills-group" style={{ alignItems: 'center' }}>
               <span className="sub-filters-label">Sub-filters:</span>
-              {['Fresher', 'Intern', 'Senior'].map((subPill) => {
+              {['Entry Level', 'Intern', 'Senior'].map((subPill) => {
                 const isActive = subFilters.includes(subPill);
                 return (
                   <button
@@ -365,8 +367,8 @@ export default function App() {
               })}
             </div>
 
-            {/* Download/Export Button */}
-            {activeTab === 'Rakhe Hue' && savedJobs.length > 0 && (
+            {/* Export and download tools */}
+            {activeTab === 'Saved' && savedJobs.length > 0 && (
               <button className="export-btn" onClick={downloadNotesAsTxt}>
                 Download .txt
               </button>
@@ -374,24 +376,24 @@ export default function App() {
           </div>
         </div>
 
-        {/* Content list or loader */}
-        {loading && activeTab === 'Sare Jobs' ? (
-          <div className="status-msg">Thoda ruko...</div>
+        {/* Dynamic content rendering lists */}
+        {loading && activeTab === 'All Jobs' ? (
+          <div className="status-msg">Loading...</div>
         ) : filteredJobs.length === 0 ? (
-          activeTab === 'Rakhe Hue' ? (
+          activeTab === 'Saved' ? (
             <div className="empty-state">
               <div className="empty-emoji">📭</div>
-              <div className="empty-text">Abhi kuch nahi rakha. Pehle Yaad Rakhna!</div>
+              <div className="empty-text">Nothing saved yet. Bookmark some first!</div>
             </div>
           ) : (
             <div className="empty-state">
               <div className="empty-emoji">🔍</div>
-              <div className="empty-text">Kuch nahi mila, kuch aur search karo</div>
+              <div className="empty-text">No jobs found, try another search</div>
               <button 
                 className="empty-action-btn"
                 onClick={() => {
                   setSearchQuery('');
-                  setCurrentFilter('Sab Kuch');
+                  setCurrentFilter('All');
                   setSubFilters([]);
                 }}
               >
@@ -442,31 +444,31 @@ export default function App() {
 
                   <p className="job-desc">{job.description}</p>
 
-                  {/* Note textarea box */}
+                  {/* Personal note input box */}
                   <div className="note-container">
                     <textarea
                       className="note-input"
-                      placeholder="Apna note likho..."
+                      placeholder="Add a note..."
                       value={noteVal}
                       onChange={(e) => handleNoteChange(job.id, e.target.value)}
                       rows={2}
                     />
                   </div>
 
-                  {/* Card footer options */}
+                  {/* Operational actions footer */}
                   <div className="card-actions">
                     <div className="card-actions-left">
                       <button 
                         className={`btn-save ${isSaved ? 'saved' : ''}`}
                         onClick={() => toggleSaveJob(job)}
                       >
-                        ❤️ {isSaved ? 'Hatado' : 'Yaad Rakhna'}
+                        ❤️ {isSaved ? 'Remove' : 'Save'}
                       </button>
                       <button 
                         className={`btn-applied ${isApplied ? 'applied' : ''}`}
                         onClick={() => toggleApplied(job.id)}
                       >
-                        {isApplied ? 'Applied kar diya' : 'Applied'}
+                        {isApplied ? 'Applied' : 'Applied'}
                       </button>
                     </div>
 
@@ -475,7 +477,7 @@ export default function App() {
                         className="btn-secondary" 
                         onClick={() => copyLinkToClipboard(job.url)}
                       >
-                        Link Copy
+                        Copy Link
                       </button>
                       {job.url && (
                         <a 
